@@ -944,12 +944,14 @@ const START_MONEY = 5000;
 const WEEK_DAYS = 7;
 const MONTH_DAYS = 28;   // M6: 월간 결산 주기(7/4 확정 — 잦으면 분기로 튜닝 여지)
 const SCOUT_DEFS = {
+  local: { label:'동네 수소문',       cost:100, days:0 },   // 최하위 — 즉시 도착 (2026-07-12 강혁님: Day1 공백 해소)
   watch: { label:'아마추어 경기 관전', cost:300, days:3 },
   spy:   { label:'타 체육관 염탐',     cost:500, days:5 },
 };
 const CAND_CFG = {
   countMin:2, countMax:3,
   ageMin:18, ageMax:28, heightMin:165, heightMax:195,
+  local: { statMin:4, statMax:12, headMin:2, headMax:18, countMin:1, countMax:2 },   // 수소문 = 싸고 즉시, 물건은 별로
   watch: { statMin:6, statMax:16, headMin:5,  headMax:30 },   // 관전 = 기본 분포
   spy:   { statMin:9, statMax:19, headMin:10, headMax:40 },   // 염탐 = "좋은 분포"
   feeBase:200, feePerCA:3.5, feePerHead:2,
@@ -2091,7 +2093,9 @@ function startScoutFn(kind){
   }
   trackMoney(-cost);                            // 외상 허용(음수 가능)
   state.scout={ kind, daysLeft:def.days, totalDays:def.days };
-  refreshHud(); renderScoutPanel(); toast(`${def.label} 시작 (${def.days}일 후 후보 도착)`);
+  refreshHud(); renderScoutPanel();
+  if(def.days<=0){ resolveScout(); return true; }   // 동네 수소문 — 당일 즉시 후보 도착
+  toast(`${def.label} 시작 (${def.days}일 후 후보 도착)`);
   return true;
 }
 function renderScoutPanel(){
@@ -2103,7 +2107,7 @@ function renderScoutPanel(){
   }
   let html='<h3>🔍 스카우트</h3>';
   for(const [kind,def] of Object.entries(SCOUT_DEFS))
-    html+=`<div class="item" data-kind="${kind}"><span>${def.label}<span class="sz">${def.days}일</span></span><span class="price">${def.cost}G</span></div>`;
+    html+=`<div class="item" data-kind="${kind}"><span>${def.label}<span class="sz">${def.days>0?def.days+'일':'즉시'}</span></span><span class="price">${def.cost}G</span></div>`;
   html+='<div class="note">완료 시 시간 정지 + 후보 팝업 자동 오픈</div>';
   p.innerHTML=html;
   p.querySelectorAll('.item').forEach(el=>{ el.onclick=()=>startScoutFn(el.dataset.kind); });
@@ -2121,7 +2125,8 @@ function generateCandidate(kind){
     signingFee, weeklyWage, popularity:ri(CAND_CFG.popMin,CAND_CFG.popMax), stats, ca, pa };
 }
 function resolveScout(){
-  const kind=state.scout.kind, n=ri(CAND_CFG.countMin,CAND_CFG.countMax);
+  const kind=state.scout.kind, cfg=CAND_CFG[kind]||CAND_CFG.watch,
+        n=ri(cfg.countMin??CAND_CFG.countMin, cfg.countMax??CAND_CFG.countMax);
   const used=new Set(), list=[];
   while(list.length<n){ const c=generateCandidate(kind); if(used.has(c.name)&&used.size<NAME_POOL.length) continue; used.add(c.name); list.push(c); }
   state.candidates=list; state.scout=null;
